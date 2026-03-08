@@ -69,19 +69,21 @@ export async function scrapeChapter(chapterUrl: string): Promise<ChapterData> {
 
         // Wait for potential Cloudflare challenge to resolve
         let retries = 0;
-        while (retries < 3) {
-            const pageContent = await page.content();
-            if (!pageContent.includes('challenge-platform') && !pageContent.includes('Just a moment')) {
+        while (retries < 5) {
+            const currentTitle = await page.title();
+            // Cloudflare active challenge pages have title "Just a moment..."
+            if (!currentTitle.includes('Just a moment')) {
+                console.log(`[scrapeChapter] Page title: "${currentTitle}" — challenge passed`);
                 break;
             }
-            console.log(`[scrapeChapter] Cloudflare challenge detected, waiting... (attempt ${retries + 1})`);
+            console.log(`[scrapeChapter] Cloudflare challenge active, waiting... (attempt ${retries + 1})`);
             await new Promise(r => setTimeout(r, 5000));
             retries++;
         }
 
-        // Check if still blocked
-        const finalContent = await page.content();
-        if (finalContent.includes('challenge-platform') || finalContent.includes('Just a moment')) {
+        // Check if still blocked — only the title is reliable; HTML may contain residual challenge scripts
+        const pageTitle = await page.title();
+        if (pageTitle.includes('Just a moment')) {
             throw new Error('Blocked by Cloudflare protection.');
         }
 

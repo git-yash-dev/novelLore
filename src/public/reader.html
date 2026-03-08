@@ -296,12 +296,63 @@
         }
 
         function formatChapterText(text) {
-            // Split by newlines and wrap in paragraphs
             return text
                 .split(/\n+/)
                 .filter(line => line.trim() !== '')
                 .map(line => `<p>${line.trim()}</p>`)
                 .join('');
+        }
+
+        // ── Client-side scraping via proxy ──
+        async function scrapeChapterViaProxy(url) {
+            const proxyUrl = `/api/proxy?url=${encodeURIComponent(url)}`;
+            const res = await fetch(proxyUrl);
+
+            if (!res.ok) {
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData.error || `Proxy returned ${res.status}`);
+            }
+
+            const html = await res.text();
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(html, 'text/html');
+
+            // Extract chapter content (same selector as loadChapter.ts)
+            const content = doc.querySelector('#chr-content');
+            let text = '';
+            if (content) {
+                // Remove scripts and styles
+                content.querySelectorAll('script, style').forEach(e => e.remove());
+                text = content.innerText || content.textContent || '';
+                text = text.replace(/\n{3,}/g, '\n\n').trim();
+            }
+
+            // Extract title
+            const titleEl = doc.querySelector('.chr-title, .chapter-title, h2, h1');
+            const title = titleEl ? (titleEl.innerText || titleEl.textContent || '').trim() : 'Chapter';
+
+            // Extract nav links
+            const nextBtn = doc.querySelector('#next_chap');
+            const prevBtn = doc.querySelector('#prev_chap');
+
+            let nextUrl = nextBtn ? (nextBtn.getAttribute('href') || null) : null;
+            let prevUrl = prevBtn ? (prevBtn.getAttribute('href') || null) : null;
+
+            // Make absolute URLs if relative
+            if (nextUrl && nextUrl.startsWith('/')) nextUrl = `https://novelbin.com${nextUrl}`;
+            if (prevUrl && prevUrl.startsWith('/')) prevUrl = `https://novelbin.com${prevUrl}`;
+
+            return { text, title, nextUrl, prevUrl };
+        }
+
+        // ── Server-side fallback ──
+        async function scrapeChapterViaServer(url) {
+            const res = await fetch(`/api/chapter?url=${encodeURIComponent(url)}`);
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || 'Failed to load chapter');
+            }
+            return data;
         }
 
         // ── Chapter Loading ──
@@ -322,11 +373,15 @@
             setNavButtons(null, null);
 
             try {
-                const res = await fetch(`/api/chapter?url=${encodeURIComponent(url)}`);
-                const data = await res.json();
+                let data;
 
-                if (!res.ok) {
-                    throw new Error(data.error || 'Failed to load chapter');
+                // Try proxy (client-side parsing) first, fall back to Puppeteer
+                try {
+                    data = await scrapeChapterViaProxy(url);
+                    console.log('[reader] Proxy method succeeded:', data.title);
+                } catch (proxyErr) {
+                    console.warn('[reader] Proxy failed, falling back to server:', proxyErr.message);
+                    data = await scrapeChapterViaServer(url);
                 }
 
                 // Update the page

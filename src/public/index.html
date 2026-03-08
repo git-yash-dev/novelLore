@@ -212,6 +212,54 @@
             }
         }
 
+        /**
+         * Client-side: fetch the novel page via proxy and extract the first chapter link.
+         */
+        async function findFirstChapterViaProxy(bookname) {
+            const bookSlug = bookname.split(' ').join('-').toLowerCase();
+            const novelPageUrl = `https://novelbin.com/b/${bookSlug}`;
+            const proxyUrl = `/api/proxy?url=${encodeURIComponent(novelPageUrl)}`;
+
+            const res = await fetch(proxyUrl);
+            if (!res.ok) {
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData.error || `Proxy returned ${res.status}`);
+            }
+
+            const html = await res.text();
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(html, 'text/html');
+
+            const readNowBtn = doc.querySelector('.btn.btn-danger.btn-read-now');
+            if (!readNowBtn) {
+                throw new Error('Could not find the first chapter link on the page.');
+            }
+
+            let href = readNowBtn.getAttribute('href');
+            if (!href) {
+                throw new Error('First chapter button has no link.');
+            }
+
+            // Make absolute URL if relative
+            if (href.startsWith('/')) {
+                href = `https://novelbin.com${href}`;
+            }
+
+            return href;
+        }
+
+        /**
+         * Fallback: use the old server-side Puppeteer search.
+         */
+        async function findFirstChapterViaServer(bookname) {
+            const res = await fetch(`/api/search?bookname=${encodeURIComponent(bookname)}`);
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || 'Search failed');
+            }
+            return data.firstChapterUrl;
+        }
+
         searchForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             const bookname = bookInput.value.trim();
@@ -228,18 +276,21 @@
                 return;
             }
 
-            // Otherwise, search for the first chapter
+            // Search for the first chapter — try proxy first, fall back to Puppeteer
             setLoading(true, 'Searching the archives...');
 
             try {
-                const res = await fetch(`/api/search?bookname=${encodeURIComponent(bookname)}`);
-                const data = await res.json();
-
-                if (!res.ok) {
-                    throw new Error(data.error || 'Search failed');
+                let firstChapterUrl;
+                try {
+                    firstChapterUrl = await findFirstChapterViaProxy(bookname);
+                    console.log('[search] Proxy method succeeded:', firstChapterUrl);
+                } catch (proxyErr) {
+                    console.warn('[search] Proxy method failed, falling back to server:', proxyErr.message);
+                    setLoading(true, 'Trying deeper search...');
+                    firstChapterUrl = await findFirstChapterViaServer(bookname);
                 }
 
-                window.location.href = `/reader?url=${encodeURIComponent(data.firstChapterUrl)}`;
+                window.location.href = `/reader?url=${encodeURIComponent(firstChapterUrl)}`;
 
             } catch (err) {
                 setLoading(false);

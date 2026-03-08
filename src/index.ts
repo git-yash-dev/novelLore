@@ -3,6 +3,7 @@ import cors from "cors";
 import path, { dirname } from "path";
 import { fileURLToPath } from "url";
 import apiRoutes from "./routes/api.js";
+import proxyRoutes from "./routes/proxy.js";
 
 const app = express();
 const PORT = parseInt(process.env.PORT || "5521", 10);
@@ -17,6 +18,7 @@ app.use(express.static(path.join(__dirname, "public")));
 
 // API routes
 app.use("/api", apiRoutes);
+app.use("/api", proxyRoutes);
 
 // Serve the main page
 app.get("/", (_req, res) => {

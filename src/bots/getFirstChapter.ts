@@ -66,12 +66,14 @@ export async function getFirstChapterLink(novelTitle: string): Promise<string> {
         // Wait for potential Cloudflare challenge to resolve
         console.log(`[getFirstChapter] Waiting for Cloudflare challenge...`);
         let retries = 0;
-        while (retries < 3) {
-            const pageContent = await page.content();
-            if (!pageContent.includes('challenge-platform') && !pageContent.includes('Just a moment')) {
+        while (retries < 5) {
+            const currentTitle = await page.title();
+            // Cloudflare active challenge pages have title "Just a moment..."
+            if (!currentTitle.includes('Just a moment')) {
+                console.log(`[getFirstChapter] Page title: "${currentTitle}" — challenge passed`);
                 break;
             }
-            console.log(`[getFirstChapter] Cloudflare challenge detected, waiting... (attempt ${retries + 1})`);
+            console.log(`[getFirstChapter] Cloudflare challenge active, waiting... (attempt ${retries + 1})`);
             await new Promise(r => setTimeout(r, 5000));
             retries++;
         }
@@ -79,9 +81,8 @@ export async function getFirstChapterLink(novelTitle: string): Promise<string> {
         const pageTitle = await page.title();
         console.log(`[getFirstChapter] Page title after challenge: "${pageTitle}"`);
 
-        // Check if still blocked
-        const finalContent = await page.content();
-        if (finalContent.includes('challenge-platform') || finalContent.includes('Just a moment')) {
+        // Check if still blocked — only the title is reliable; HTML may contain residual challenge scripts
+        if (pageTitle.includes('Just a moment')) {
             console.error('[getFirstChapter] Still blocked by Cloudflare after retries');
             throw new Error('Blocked by Cloudflare. Try using the direct chapter link instead.');
         }
