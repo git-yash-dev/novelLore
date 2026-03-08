@@ -1,9 +1,11 @@
 FROM node:20-slim
 
-# Install Chromium and its dependencies for Puppeteer
+# Install Chromium, Xvfb (virtual display), and dependencies
 RUN apt-get update && apt-get install -y \
     chromium \
+    xvfb \
     fonts-liberation \
+    fonts-noto-color-emoji \
     libasound2 \
     libatk-bridge2.0-0 \
     libatk1.0-0 \
@@ -18,12 +20,15 @@ RUN apt-get update && apt-get install -y \
     libxdamage1 \
     libxrandr2 \
     xdg-utils \
+    dbus \
     --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Tell Puppeteer to skip downloading Chrome (we use the system one)
 ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+# Use a virtual display for headed mode
+ENV DISPLAY=:99
 
 WORKDIR /app
 
@@ -40,4 +45,7 @@ RUN npm remove typescript
 
 EXPOSE 5521
 
-CMD ["node", "dist/index.js"]
+# Start Xvfb (virtual display) then the Node.js server
+CMD Xvfb :99 -screen 0 1280x720x24 -nolisten tcp -nolisten unix & \
+    sleep 1 && \
+    node dist/index.js

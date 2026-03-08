@@ -5,6 +5,9 @@ import type { Browser, Page } from 'puppeteer';
 const puppeteerExtra = puppeteer as any;
 puppeteerExtra.use(StealthPlugin());
 
+// Use headed mode in production (with Xvfb), headless locally
+const isProduction = process.env.NODE_ENV === 'production' || !!process.env.PUPPETEER_EXECUTABLE_PATH;
+
 export interface ChapterData {
     text: string;
     title: string;
@@ -17,7 +20,7 @@ export async function scrapeChapter(chapterUrl: string): Promise<ChapterData> {
 
     try {
         browser = await puppeteerExtra.launch({
-            headless: true,
+            headless: isProduction ? false : true,
             executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
             args: [
                 "--no-sandbox",
@@ -30,13 +33,13 @@ export async function scrapeChapter(chapterUrl: string): Promise<ChapterData> {
                 "--disable-default-apps",
                 "--disable-sync",
                 "--no-first-run",
-                "--single-process"
+                "--window-size=1366,768",
+                ...(isProduction ? ["--single-process"] : [])
             ],
         });
 
         const page: Page = await browser!.newPage();
 
-        // Set realistic viewport
         await page.setViewport({ width: 1366, height: 768 });
 
         await page.setUserAgent(
@@ -54,7 +57,6 @@ export async function scrapeChapter(chapterUrl: string): Promise<ChapterData> {
             "Upgrade-Insecure-Requests": "1",
         });
 
-        // Override navigator.webdriver
         await page.evaluateOnNewDocument(() => {
             Object.defineProperty(navigator, 'webdriver', { get: () => false });
             Object.defineProperty(navigator, 'plugins', { get: () => [1, 2, 3, 4, 5] });
@@ -65,16 +67,23 @@ export async function scrapeChapter(chapterUrl: string): Promise<ChapterData> {
         console.log(`[scrapeChapter] Fetching: ${chapterUrl}`);
         await page.goto(chapterUrl, { waitUntil: "networkidle2", timeout: 60000 });
 
-        // Wait for Cloudflare challenge to pass (if any)
-        await page.waitForFunction(
-            () => !document.querySelector('#challenge-running'),
-            { timeout: 30000 }
-        ).catch(() => {
-            console.log('[scrapeChapter] No Cloudflare challenge detected or timed out waiting');
-        });
+        // Wait for potential Cloudflare challenge to resolve
+        let retries = 0;
+        while (retries < 3) {
+            const pageContent = await page.content();
+            if (!pageContent.includes('challenge-platform') && !pageContent.includes('Just a moment')) {
+                break;
+            }
+            console.log(`[scrapeChapter] Cloudflare challenge detected, waiting... (attempt ${retries + 1})`);
+            await new Promise(r => setTimeout(r, 5000));
+            retries++;
+        }
 
-        // Small delay to let JS finish
-        await new Promise(r => setTimeout(r, 2000));
+        // Check if still blocked
+        const finalContent = await page.content();
+        if (finalContent.includes('challenge-platform') || finalContent.includes('Just a moment')) {
+            throw new Error('Blocked by Cloudflare protection.');
+        }
 
         await page.waitForSelector("#chr-content", { timeout: 30000 });
 
@@ -90,21 +99,17 @@ export async function scrapeChapter(chapterUrl: string): Promise<ChapterData> {
                 };
             }
 
-            // Remove scripts and styles
             content.querySelectorAll("script, style").forEach((e) => e.remove());
 
-            // Extract chapter title
             const titleEl = document.querySelector(".chr-title, .chapter-title, h2, h1");
             const title = titleEl ? (titleEl as HTMLElement).innerText.trim() : "Chapter";
 
-            // Extract nav links
             const nextBtn = document.querySelector("#next_chap");
             const prevBtn = document.querySelector("#prev_chap");
 
             const nextUrl = nextBtn ? (nextBtn as HTMLAnchorElement).href : null;
             const prevUrl = prevBtn ? (prevBtn as HTMLAnchorElement).href : null;
 
-            // Clean text
             const rawText = (content as HTMLElement).innerText;
             const cleanText = rawText
                 .replace(/\n{3,}/g, "\n\n")

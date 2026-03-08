@@ -5,12 +5,15 @@ import type { Browser, Page } from 'puppeteer';
 const puppeteerExtra = puppeteer as any;
 puppeteerExtra.use(StealthPlugin());
 
+// Use headed mode in production (with Xvfb), headless locally
+const isProduction = process.env.NODE_ENV === 'production' || !!process.env.PUPPETEER_EXECUTABLE_PATH;
+
 export async function getFirstChapterLink(novelTitle: string): Promise<string> {
     let browser: Browser | undefined;
 
     try {
         browser = await puppeteerExtra.launch({
-            headless: true,
+            headless: isProduction ? false : true,
             executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
             args: [
                 "--no-sandbox",
@@ -23,13 +26,13 @@ export async function getFirstChapterLink(novelTitle: string): Promise<string> {
                 "--disable-default-apps",
                 "--disable-sync",
                 "--no-first-run",
-                "--single-process"
+                "--window-size=1366,768",
+                ...(isProduction ? ["--single-process"] : [])
             ]
         });
 
         const page: Page = await browser!.newPage();
 
-        // Set realistic viewport
         await page.setViewport({ width: 1366, height: 768 });
 
         await page.setUserAgent(
@@ -47,7 +50,6 @@ export async function getFirstChapterLink(novelTitle: string): Promise<string> {
             "Upgrade-Insecure-Requests": "1",
         });
 
-        // Override navigator.webdriver
         await page.evaluateOnNewDocument(() => {
             Object.defineProperty(navigator, 'webdriver', { get: () => false });
             Object.defineProperty(navigator, 'plugins', { get: () => [1, 2, 3, 4, 5] });
@@ -61,26 +63,27 @@ export async function getFirstChapterLink(novelTitle: string): Promise<string> {
         console.log(`[getFirstChapter] Navigating to: ${novelPage}`);
         await page.goto(novelPage, { waitUntil: "networkidle2", timeout: 60000 });
 
-        // Wait for Cloudflare challenge to pass (if any)
-        await page.waitForFunction(
-            () => !document.querySelector('#challenge-running'),
-            { timeout: 30000 }
-        ).catch(() => {
-            console.log('[getFirstChapter] No Cloudflare challenge detected or timed out');
-        });
+        // Wait for potential Cloudflare challenge to resolve
+        console.log(`[getFirstChapter] Waiting for Cloudflare challenge...`);
+        let retries = 0;
+        while (retries < 3) {
+            const pageContent = await page.content();
+            if (!pageContent.includes('challenge-platform') && !pageContent.includes('Just a moment')) {
+                break;
+            }
+            console.log(`[getFirstChapter] Cloudflare challenge detected, waiting... (attempt ${retries + 1})`);
+            await new Promise(r => setTimeout(r, 5000));
+            retries++;
+        }
 
-        // Small delay to let page fully render
-        await new Promise(r => setTimeout(r, 2000));
-
-        // Log the page title for debugging
         const pageTitle = await page.title();
-        console.log(`[getFirstChapter] Page title: "${pageTitle}"`);
+        console.log(`[getFirstChapter] Page title after challenge: "${pageTitle}"`);
 
-        // Check if we hit a Cloudflare block
-        const pageContent = await page.content();
-        if (pageContent.includes('challenge-platform') || pageContent.includes('Just a moment')) {
-            console.error('[getFirstChapter] Cloudflare challenge detected - page blocked');
-            throw new Error('Blocked by Cloudflare protection. Try using the direct chapter link instead.');
+        // Check if still blocked
+        const finalContent = await page.content();
+        if (finalContent.includes('challenge-platform') || finalContent.includes('Just a moment')) {
+            console.error('[getFirstChapter] Still blocked by Cloudflare after retries');
+            throw new Error('Blocked by Cloudflare. Try using the direct chapter link instead.');
         }
 
         await page.waitForSelector('.btn.btn-danger.btn-read-now', { timeout: 30000 });
