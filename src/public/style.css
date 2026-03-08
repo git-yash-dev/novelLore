@@ -1,0 +1,343 @@
+/* ============================================
+   NOVEL LORE — Design System
+   Dark Gothic Theme with Gold Accents
+   ============================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap');
+
+/* ── CSS Custom Properties ── */
+:root {
+    --bg-void: #050505;
+    --bg-dark: #0a0a0a;
+    --bg-card: rgba(12, 12, 12, 0.88);
+    --bg-card-hover: rgba(20, 20, 20, 0.92);
+
+    --gold: #d4af37;
+    --gold-light: #f0d060;
+    --gold-dim: #b09030;
+
+    --crimson: #5c0000;
+    --crimson-dark: #1a0000;
+    --crimson-glow: #3a0000;
+
+    --text-body: #c8c8c8;
+    --text-muted: #777;
+    --border-subtle: #1e1e1e;
+    --border-accent: #2a2a2a;
+
+    --font-display: 'Cinzel', serif;
+    --font-body: 'Lora', serif;
+
+    --shadow-deep: 0 0 40px rgba(0, 0, 0, 0.9);
+    --shadow-glow-crimson: 0 0 20px rgba(92, 0, 0, 0.5);
+    --shadow-glow-gold: 0 0 12px rgba(212, 175, 55, 0.15);
+
+    --transition-smooth: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ── Reset & Base ── */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html {
+    font-size: 16px;
+    scroll-behavior: smooth;
+}
+
+body {
+    min-height: 100vh;
+    background-color: var(--bg-void);
+    color: var(--text-body);
+    font-family: var(--font-body);
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar {
+    width: 8px;
+}
+::-webkit-scrollbar-track {
+    background: var(--bg-void);
+}
+::-webkit-scrollbar-thumb {
+    background: #222;
+    border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #333;
+}
+
+/* ── Background Overlay ── */
+.bg-overlay {
+    position: fixed;
+    inset: 0;
+    background-image:
+        linear-gradient(rgba(5, 5, 5, 0.55), rgba(5, 5, 5, 0.92)),
+        url('./darkCastle.jpg');
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+    z-index: -1;
+}
+
+/* ── Typography ── */
+h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    color: var(--gold);
+    letter-spacing: 2px;
+    text-shadow: 2px 2px 8px rgba(0, 0, 0, 0.8);
+}
+
+/* ── Buttons ── */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 32px;
+    background: var(--crimson-dark);
+    border: 1px solid var(--crimson);
+    color: var(--gold);
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: var(--transition-smooth);
+    position: relative;
+    overflow: hidden;
+}
+
+.btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, transparent, rgba(212, 175, 55, 0.05), transparent);
+    transform: translateX(-100%);
+    transition: transform 0.5s ease;
+}
+
+.btn:hover::before {
+    transform: translateX(100%);
+}
+
+.btn:hover {
+    background: var(--crimson-glow);
+    box-shadow: var(--shadow-glow-crimson);
+    color: var(--gold-light);
+}
+
+.btn:active {
+    transform: scale(0.97);
+}
+
+.btn:disabled {
+    background: #111;
+    border-color: #222;
+    color: #444;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+.btn:disabled::before {
+    display: none;
+}
+
+/* ── Card / Container ── */
+.card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-accent);
+    border-radius: 6px;
+    box-shadow: var(--shadow-deep);
+    backdrop-filter: blur(6px);
+}
+
+/* ── Input ── */
+.input {
+    padding: 14px 20px;
+    width: 100%;
+    max-width: 420px;
+    background-color: #0d0d0d;
+    border: 1px solid #2a2a2a;
+    border-radius: 3px;
+    color: #e0e0e0;
+    font-size: 1.1rem;
+    font-family: var(--font-display);
+    outline: none;
+    transition: var(--transition-smooth);
+}
+
+.input:focus {
+    border-color: var(--crimson);
+    box-shadow: var(--shadow-glow-crimson);
+    background-color: var(--bg-dark);
+}
+
+.input::placeholder {
+    color: #555;
+    font-style: italic;
+}
+
+/* ── Loading Spinner ── */
+.spinner {
+    display: none;
+    width: 36px;
+    height: 36px;
+    border: 3px solid #222;
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+.spinner.active {
+    display: inline-block;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* ── Skeleton Loading ── */
+.skeleton {
+    background: linear-gradient(
+        90deg,
+        #111 25%,
+        #1a1a1a 50%,
+        #111 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.5s ease-in-out infinite;
+    border-radius: 4px;
+}
+
+@keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+.skeleton-line {
+    height: 16px;
+    margin-bottom: 12px;
+    width: 100%;
+}
+
+.skeleton-line:nth-child(2n) {
+    width: 85%;
+}
+
+.skeleton-line:nth-child(3n) {
+    width: 92%;
+}
+
+.skeleton-title {
+    height: 28px;
+    width: 60%;
+    margin: 0 auto 30px;
+}
+
+/* ── Fade In Animation ── */
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.fade-in {
+    animation: fadeInUp 0.6s ease-out forwards;
+}
+
+/* ── Error Toast ── */
+.error-toast {
+    position: fixed;
+    top: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-120%);
+    background: #2a0a0a;
+    border: 1px solid #5c0000;
+    color: #ff6b6b;
+    padding: 14px 28px;
+    border-radius: 6px;
+    font-family: var(--font-body);
+    font-size: 0.95rem;
+    z-index: 1000;
+    transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+}
+
+.error-toast.show {
+    transform: translateX(-50%) translateY(0);
+}
+
+/* ── Loading Overlay ── */
+.loading-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 5, 5, 0.85);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    gap: 20px;
+    z-index: 100;
+    backdrop-filter: blur(4px);
+}
+
+.loading-overlay.active {
+    display: flex;
+}
+
+.loading-overlay .spinner {
+    display: inline-block;
+    width: 48px;
+    height: 48px;
+    border-width: 4px;
+}
+
+.loading-text {
+    font-family: var(--font-display);
+    color: var(--gold-dim);
+    font-size: 1rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    animation: pulse-text 2s ease-in-out infinite;
+}
+
+@keyframes pulse-text {
+    0%, 100% { opacity: 0.5; }
+    50% { opacity: 1; }
+}
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+    html {
+        font-size: 15px;
+    }
+    .btn {
+        padding: 10px 20px;
+        font-size: 0.9rem;
+        letter-spacing: 1px;
+    }
+    .input {
+        max-width: 100%;
+        font-size: 1rem;
+    }
+}
+
+@media (max-width: 480px) {
+    html {
+        font-size: 14px;
+    }
+}

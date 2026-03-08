@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Novel Lore — Read your favorite web novels chapter by chapter with a beautiful dark interface.">
+    <title>Novel Lore — Reading</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .reader-wrapper {
+            display: flex;
+            justify-content: center;
+            padding: 30px 20px 60px;
+            min-height: 100vh;
+        }
+
+        .reader-container {
+            width: 100%;
+            max-width: 820px;
+            padding: 45px 50px;
+        }
+
+        /* ── Header ── */
+        .reader-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .reader-header .home-link {
+            font-family: var(--font-display);
+            color: var(--gold-dim);
+            text-decoration: none;
+            font-size: 0.85rem;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            opacity: 0.6;
+            transition: var(--transition-smooth);
+        }
+
+        .reader-header .home-link:hover {
+            opacity: 1;
+            color: var(--gold);
+        }
+
+        .chapter-title {
+            font-size: 1.6rem;
+            color: var(--gold);
+            text-align: center;
+            margin: 24px 0 6px;
+            line-height: 1.4;
+        }
+
+        .chapter-subtitle {
+            font-family: var(--font-body);
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            text-align: center;
+            font-style: italic;
+        }
+
+        /* ── Navigation ── */
+        .nav-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 18px 0;
+            border-bottom: 1px solid var(--border-accent);
+            gap: 12px;
+        }
+
+        .nav-bar.bottom {
+            border-bottom: none;
+            border-top: 1px solid var(--border-accent);
+            margin-top: 40px;
+            padding-top: 24px;
+        }
+
+        .nav-bar .btn {
+            font-size: 0.85rem;
+            padding: 10px 22px;
+            letter-spacing: 1px;
+            min-width: 160px;
+        }
+
+        .nav-bar .nav-spacer {
+            flex: 1;
+        }
+
+        /* ── Chapter Content ── */
+        .chapter-body {
+            font-size: 1.12rem;
+            line-height: 1.85;
+            text-align: justify;
+            padding: 30px 0;
+            white-space: pre-line;
+            color: #d0d0d0;
+        }
+
+        .chapter-body p {
+            margin-bottom: 1.4em;
+            text-indent: 1.8em;
+        }
+
+        /* ── Loading Skeleton ── */
+        .skeleton-reader {
+            padding: 30px 0;
+        }
+
+        .skeleton-reader .skeleton-title {
+            height: 32px;
+            width: 55%;
+            margin: 0 auto 40px;
+        }
+
+        .skeleton-reader .skeleton-line {
+            height: 14px;
+            margin-bottom: 14px;
+        }
+
+        /* ── Chapter Transition ── */
+        .chapter-content-area {
+            opacity: 1;
+            transition: opacity 0.3s ease;
+        }
+
+        .chapter-content-area.loading {
+            opacity: 0.3;
+        }
+
+        /* ── Progress Indicator ── */
+        .progress-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--crimson), var(--gold));
+            width: 0%;
+            transition: width 0.15s ease;
+            z-index: 200;
+        }
+
+        /* ── Scroll to top button ── */
+        .scroll-top-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: var(--bg-card);
+            border: 1px solid var(--border-accent);
+            color: var(--gold-dim);
+            font-size: 1.2rem;
+            cursor: pointer;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: var(--transition-smooth);
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .scroll-top-btn.visible {
+            opacity: 0.7;
+            transform: translateY(0);
+        }
+
+        .scroll-top-btn:hover {
+            opacity: 1;
+            border-color: var(--gold-dim);
+        }
+
+        @media (max-width: 768px) {
+            .reader-container {
+                padding: 30px 24px;
+            }
+            .nav-bar .btn {
+                min-width: 120px;
+                font-size: 0.78rem;
+                padding: 9px 14px;
+            }
+            .chapter-title {
+                font-size: 1.3rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .reader-container {
+                padding: 20px 16px;
+            }
+            .nav-bar .btn {
+                min-width: 100px;
+                font-size: 0.72rem;
+                padding: 8px 10px;
+                letter-spacing: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-overlay"></div>
+    <div class="progress-bar" id="progressBar"></div>
+
+    <!-- Error Toast -->
+    <div class="error-toast" id="errorToast"></div>
+
+    <!-- Loading Overlay (initial load) -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <div class="loading-text">Opening the tome...</div>
+    </div>
+
+    <!-- Scroll to top -->
+    <button class="scroll-top-btn" id="scrollTopBtn" title="Scroll to top">↑</button>
+
+    <main class="reader-wrapper">
+        <div class="reader-container card">
+            <!-- Header -->
+            <div class="reader-header">
+                <a href="/" class="home-link">⬅ Novel Lore</a>
+            </div>
+
+            <!-- Chapter Title -->
+            <h1 class="chapter-title" id="chapterTitle"></h1>
+            <p class="chapter-subtitle" id="chapterSubtitle"></p>
+
+            <!-- Top Nav -->
+            <nav class="nav-bar" id="topNav">
+                <button class="btn" id="prevBtnTop" disabled>« Previous</button>
+                <div class="nav-spacer"></div>
+                <button class="btn" id="nextBtnTop" disabled>Next »</button>
+            </nav>
+
+            <!-- Chapter Content -->
+            <div class="chapter-content-area" id="contentArea">
+                <!-- Skeleton shown during loading -->
+                <div class="skeleton-reader" id="skeleton">
+                    <div class="skeleton skeleton-title"></div>
+                    <div class="skeleton skeleton-line"></div>
+                    <div class="skeleton skeleton-line"></div>
+                    <div class="skeleton skeleton-line"></div>
+                    <div class="skeleton skeleton-line"></div>
+                    <div class="skeleton skeleton-line"></div>
+                    <div class="skeleton skeleton-line"></div>
+                    <div class="skeleton skeleton-line"></div>
+                    <div class="skeleton skeleton-line"></div>
+                    <div class="skeleton skeleton-line"></div>
+                    <div class="skeleton skeleton-line"></div>
+                </div>
+
+                <!-- Actual chapter text -->
+                <div class="chapter-body" id="chapterBody" style="display: none;"></div>
+            </div>
+
+            <!-- Bottom Nav -->
+            <nav class="nav-bar bottom" id="bottomNav">
+                <button class="btn" id="prevBtnBottom" disabled>« Previous</button>
+                <div class="nav-spacer"></div>
+                <button class="btn" id="nextBtnBottom" disabled>Next »</button>
+            </nav>
+        </div>
+    </main>
+
+    <script>
+        // ── DOM Elements ──
+        const chapterTitle = document.getElementById('chapterTitle');
+        const chapterSubtitle = document.getElementById('chapterSubtitle');
+        const chapterBody = document.getElementById('chapterBody');
+        const skeleton = document.getElementById('skeleton');
+        const contentArea = document.getElementById('contentArea');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const errorToast = document.getElementById('errorToast');
+        const progressBar = document.getElementById('progressBar');
+        const scrollTopBtn = document.getElementById('scrollTopBtn');
+
+        const prevBtnTop = document.getElementById('prevBtnTop');
+        const nextBtnTop = document.getElementById('nextBtnTop');
+        const prevBtnBottom = document.getElementById('prevBtnBottom');
+        const nextBtnBottom = document.getElementById('nextBtnBottom');
+
+        let currentNextUrl = null;
+        let currentPrevUrl = null;
+        let isLoading = false;
+
+        // ── Utility Functions ──
+        function showError(message) {
+            errorToast.textContent = message;
+            errorToast.classList.add('show');
+            setTimeout(() => errorToast.classList.remove('show'), 5000);
+        }
+
+        function getUrlParam(name) {
+            const params = new URLSearchParams(window.location.search);
+            return params.get(name);
+        }
+
+        function formatChapterText(text) {
+            // Split by newlines and wrap in paragraphs
+            return text
+                .split(/\n+/)
+                .filter(line => line.trim() !== '')
+                .map(line => `<p>${line.trim()}</p>`)
+                .join('');
+        }
+
+        // ── Chapter Loading ──
+        async function loadChapter(url, showFullOverlay = false) {
+            if (isLoading) return;
+            isLoading = true;
+
+            // Show loading state
+            if (showFullOverlay) {
+                loadingOverlay.classList.add('active');
+            } else {
+                skeleton.style.display = 'block';
+                chapterBody.style.display = 'none';
+                contentArea.classList.add('loading');
+            }
+
+            // Disable nav buttons
+            setNavButtons(null, null);
+
+            try {
+                const res = await fetch(`/api/chapter?url=${encodeURIComponent(url)}`);
+                const data = await res.json();
+
+                if (!res.ok) {
+                    throw new Error(data.error || 'Failed to load chapter');
+                }
+
+                // Update the page
+                renderChapter(data);
+
+                // Update URL without reload
+                const newUrl = `/reader?url=${encodeURIComponent(url)}`;
+                window.history.pushState({ url }, '', newUrl);
+
+                // Scroll to top smoothly
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+
+            } catch (err) {
+                showError(err.message || 'Failed to load chapter');
+            } finally {
+                isLoading = false;
+                loadingOverlay.classList.remove('active');
+                contentArea.classList.remove('loading');
+            }
+        }
+
+        function renderChapter(data) {
+            // Title
+            chapterTitle.textContent = data.title || 'Chapter';
+            document.title = `Novel Lore — ${data.title}`;
+
+            // Subtitle
+            chapterSubtitle.textContent = '';
+
+            // Content
+            chapterBody.innerHTML = formatChapterText(data.text);
+            skeleton.style.display = 'none';
+            chapterBody.style.display = 'block';
+
+            // Fade in
+            chapterBody.style.opacity = '0';
+            requestAnimationFrame(() => {
+                chapterBody.style.transition = 'opacity 0.5s ease';
+                chapterBody.style.opacity = '1';
+            });
+
+            // Nav links
+            currentNextUrl = data.nextUrl;
+            currentPrevUrl = data.prevUrl;
+            setNavButtons(data.prevUrl, data.nextUrl);
+        }
+
+        function setNavButtons(prevUrl, nextUrl) {
+            const hasPrev = !!prevUrl;
+            const hasNext = !!nextUrl;
+
+            prevBtnTop.disabled = !hasPrev;
+            prevBtnBottom.disabled = !hasPrev;
+            nextBtnTop.disabled = !hasNext;
+            nextBtnBottom.disabled = !hasNext;
+        }
+
+        // ── Navigation Handlers ──
+        function goNext() {
+            if (currentNextUrl && !isLoading) {
+                loadChapter(currentNextUrl);
+            }
+        }
+
+        function goPrev() {
+            if (currentPrevUrl && !isLoading) {
+                loadChapter(currentPrevUrl);
+            }
+        }
+
+        prevBtnTop.addEventListener('click', goPrev);
+        prevBtnBottom.addEventListener('click', goPrev);
+        nextBtnTop.addEventListener('click', goNext);
+        nextBtnBottom.addEventListener('click', goNext);
+
+        // ── Keyboard Navigation ──
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === 'n') {
+                goNext();
+            } else if (e.key === 'ArrowLeft' || e.key === 'p') {
+                goPrev();
+            }
+        });
+
+        // ── Browser Back/Forward ──
+        window.addEventListener('popstate', (e) => {
+            if (e.state && e.state.url) {
+                loadChapter(e.state.url);
+            }
+        });
+
+        // ── Reading Progress Bar ──
+        window.addEventListener('scroll', () => {
+            const scrollTop = window.scrollY;
+            const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+            const progress = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
+            progressBar.style.width = progress + '%';
+
+            // Show scroll-to-top button
+            if (scrollTop > 400) {
+                scrollTopBtn.classList.add('visible');
+            } else {
+                scrollTopBtn.classList.remove('visible');
+            }
+        });
+
+        scrollTopBtn.addEventListener('click', () => {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        // ── Initial Load ──
+        (function init() {
+            const chapterUrl = getUrlParam('url');
+            if (!chapterUrl) {
+                showError('No chapter URL provided. Redirecting...');
+                setTimeout(() => window.location.href = '/', 2000);
+                return;
+            }
+            loadChapter(chapterUrl, true);
+        })();
+    </script>
+</body>
+</html>

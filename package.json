@@ -1,0 +1,28 @@
+{
+  "name": "novel-lore",
+  "version": "1.0.0",
+  "description": "A dark-themed novel reader that scrapes and serves chapters from novelbin.com",
+  "main": "dist/index.js",
+  "type": "module",
+  "scripts": {
+    "build": "tsc && xcopy src\\public dist\\public /E /I /Y /Q",
+    "start": "node dist/index.js",
+    "dev": "tsc && xcopy src\\public dist\\public /E /I /Y /Q && node dist/index.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^5.0.1",
+    "puppeteer": "^24.38.0",
+    "puppeteer-extra": "^3.3.6",
+    "puppeteer-extra-plugin-stealth": "^2.11.2"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.15.0",
+    "typescript": "^5.7.3"
+  }
+}

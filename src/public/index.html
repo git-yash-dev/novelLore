@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Novel Lore — Enter the ancient library and read your favorite web novels, chapter by chapter.">
+    <title>Novel Lore — Enter the Library</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .landing {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .search-box {
+            padding: 60px 50px;
+            text-align: center;
+            max-width: 560px;
+            width: 100%;
+        }
+
+        .logo {
+            font-size: 3.2rem;
+            margin-bottom: 8px;
+            font-weight: 700;
+            letter-spacing: 6px;
+            background: linear-gradient(135deg, var(--gold), #e8c84a, var(--gold-dim));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .tagline {
+            font-family: var(--font-body);
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            font-style: italic;
+            margin-bottom: 45px;
+            letter-spacing: 1px;
+        }
+
+        .search-form {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .search-form .input {
+            text-align: center;
+            max-width: 380px;
+        }
+
+        .search-form .btn {
+            min-width: 180px;
+        }
+
+        .chapter-input-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            width: 100%;
+        }
+
+        .chapter-label {
+            font-family: var(--font-display);
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .chapter-hint {
+            font-family: var(--font-body);
+            font-size: 0.72rem;
+            color: #555;
+            font-style: italic;
+            margin-top: -2px;
+        }
+
+        .or-divider {
+            font-family: var(--font-display);
+            color: #444;
+            font-size: 0.75rem;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            position: relative;
+            width: 100%;
+            max-width: 380px;
+            text-align: center;
+            margin: 4px 0;
+        }
+
+        .or-divider::before,
+        .or-divider::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            width: 35%;
+            height: 1px;
+            background: #2a2a2a;
+        }
+
+        .or-divider::before { left: 0; }
+        .or-divider::after { right: 0; }
+
+        .divider {
+            width: 80px;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--gold-dim), transparent);
+            margin: 0 auto 40px;
+        }
+
+        /* Decorative icon */
+        .emblem {
+            font-size: 2rem;
+            margin-bottom: 16px;
+            opacity: 0.7;
+        }
+
+        @media (max-width: 480px) {
+            .search-box {
+                padding: 40px 24px;
+            }
+            .logo {
+                font-size: 2.2rem;
+                letter-spacing: 4px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-overlay"></div>
+
+    <!-- Error Toast -->
+    <div class="error-toast" id="errorToast"></div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <div class="loading-text">Searching the archives...</div>
+    </div>
+
+    <main class="landing">
+        <div class="search-box card fade-in">
+            <div class="emblem">📜</div>
+            <h1 class="logo">Novel Lore</h1>
+            <p class="tagline">Uncover stories lost to time</p>
+            <div class="divider"></div>
+
+            <form class="search-form" id="searchForm">
+                <input
+                    type="text"
+                    class="input"
+                    id="bookInput"
+                    name="bookname"
+                    placeholder="Enter the ancient tome..."
+                    required
+                    autocomplete="off"
+                    spellcheck="false"
+                >
+
+                <div class="or-divider">jump to chapter</div>
+
+                <div class="chapter-input-group">
+                    <input
+                        type="text"
+                        class="input"
+                        id="chapterInput"
+                        name="chapter"
+                        placeholder="chapter-71-one-small-mistake"
+                        autocomplete="off"
+                        spellcheck="false"
+                    >
+                    <span class="chapter-hint">Leave empty to start from Chapter 1</span>
+                </div>
+
+                <button type="submit" class="btn" id="searchBtn">
+                    ⚔️ Enter
+                </button>
+            </form>
+        </div>
+    </main>
+
+    <script>
+        const searchForm = document.getElementById('searchForm');
+        const bookInput = document.getElementById('bookInput');
+        const chapterInput = document.getElementById('chapterInput');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const loadingText = document.querySelector('.loading-text');
+        const errorToast = document.getElementById('errorToast');
+        const searchBtn = document.getElementById('searchBtn');
+
+        function showError(message) {
+            errorToast.textContent = message;
+            errorToast.classList.add('show');
+            setTimeout(() => errorToast.classList.remove('show'), 4000);
+        }
+
+        function setLoading(active, text) {
+            if (active) {
+                loadingOverlay.classList.add('active');
+                loadingText.textContent = text || 'Searching the archives...';
+                searchBtn.disabled = true;
+            } else {
+                loadingOverlay.classList.remove('active');
+                searchBtn.disabled = false;
+            }
+        }
+
+        searchForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const bookname = bookInput.value.trim();
+            const chapterSlug = chapterInput.value.trim();
+            if (!bookname) return;
+
+            // If a chapter slug is provided, construct the URL directly — no search needed
+            if (chapterSlug) {
+                const bookSlug = bookname.split(' ').join('-').toLowerCase();
+                const slug = chapterSlug.startsWith('chapter') ? chapterSlug : chapterSlug;
+                const directUrl = `https://novelbin.com/b/${bookSlug}/${slug}`;
+                setLoading(true, 'Opening the tome...');
+                window.location.href = `/reader?url=${encodeURIComponent(directUrl)}`;
+                return;
+            }
+
+            // Otherwise, search for the first chapter
+            setLoading(true, 'Searching the archives...');
+
+            try {
+                const res = await fetch(`/api/search?bookname=${encodeURIComponent(bookname)}`);
+                const data = await res.json();
+
+                if (!res.ok) {
+                    throw new Error(data.error || 'Search failed');
+                }
+
+                window.location.href = `/reader?url=${encodeURIComponent(data.firstChapterUrl)}`;
+
+            } catch (err) {
+                setLoading(false);
+                showError(err.message || 'Something went wrong. Please try again.');
+            }
+        });
+
+        // Focus the input on load
+        bookInput.focus();
+    </script>
+</body>
+</html>
