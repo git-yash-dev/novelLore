@@ -22,7 +22,10 @@ router.get("/search", async (req, res) => {
         res.json({ firstChapterUrl });
     } catch (err: any) {
         console.error("[search] Error:", err.message);
-        res.status(500).json({ error: "Could not find the novel. Check the name and try again." });
+        const msg = err.message?.includes('Cloudflare')
+            ? err.message
+            : "Could not find the novel. Check the name and try again, or use the direct chapter link.";
+        res.status(500).json({ error: msg });
     }
 });
 
